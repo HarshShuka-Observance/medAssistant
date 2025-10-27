@@ -28,7 +28,7 @@ export const MedicalSchedulingAssistant: React.FC = () => {
     feedback: '',
   });
 
-  const [isOnChatScreen, setIsOnChatScreen] = useState(true);
+  const [isInputEnabled, setIsInputEnabled] = useState(true);
 
   const chatRef = useRef<HTMLDivElement>(null);
   const insuranceRef = useRef<HTMLDivElement>(null);
@@ -45,14 +45,24 @@ export const MedicalSchedulingAssistant: React.FC = () => {
   // Detect which screen is currently visible
   useEffect(() => {
     const handleScroll = () => {
-      if (!scrollContainerRef.current || !insuranceRef.current) return;
+      if (!scrollContainerRef.current) return;
       
       const scrollTop = scrollContainerRef.current.scrollTop;
-      const insuranceTop = insuranceRef.current.offsetTop;
+      const chatTop = chatRef.current?.offsetTop || 0;
+      const selectionsTop = selectionsRef.current?.offsetTop || Infinity;
+      const insuranceTop = insuranceRef.current?.offsetTop || Infinity;
+      const appointmentDetailsTop = appointmentDetailsRef.current?.offsetTop || Infinity;
       
-      // If scroll position is before insurance section, we're on chat (enable input)
-      // Otherwise we're on other sections (disable input)
-      setIsOnChatScreen(scrollTop < insuranceTop - 200);
+      // Enable input on Chat screen (before selections)
+      const isOnChat = scrollTop >= chatTop && scrollTop < selectionsTop - 50;
+      
+      // Enable input on Insurance screen (between insurance and appointmentDetails)
+      const isOnInsurance = calendarCompleted && 
+                            insuranceCompleted === false && 
+                            scrollTop >= insuranceTop - 50 && 
+                            scrollTop < appointmentDetailsTop - 50;
+      
+      setIsInputEnabled(isOnChat || isOnInsurance);
     };
 
     const container = scrollContainerRef.current;
@@ -61,10 +71,10 @@ export const MedicalSchedulingAssistant: React.FC = () => {
       container.addEventListener('scroll', handleScroll);
       return () => container.removeEventListener('scroll', handleScroll);
     }
-  }, [chatCompleted, insuranceCompleted]);
+  }, [chatCompleted, calendarCompleted, insuranceCompleted, appointmentDetailsCompleted]);
 
   const handleSendMessage = () => {
-    if (!inputText.trim() || !isOnChatScreen) return;
+    if (!inputText.trim() || !isInputEnabled) return;
 
     // Add user message to Redux store
     dispatch(addMessage({ type: 'user', text: inputText }));
@@ -132,18 +142,6 @@ export const MedicalSchedulingAssistant: React.FC = () => {
                 <CalendarScreen 
                   onNext={() => {
                     dispatch(completeSection('calendar'));
-                    scrollToSection(appointmentDetailsRef);
-                  }} 
-                  userInfo={userInfo} 
-                />
-              </div>
-            )}
-            
-            {calendarCompleted && (
-              <div ref={appointmentDetailsRef}>
-                <AppointmentDetailsScreen 
-                  onNext={() => {
-                    dispatch(completeSection('appointmentDetails'));
                     scrollToSection(insuranceRef);
                   }} 
                   userInfo={userInfo} 
@@ -151,12 +149,12 @@ export const MedicalSchedulingAssistant: React.FC = () => {
               </div>
             )}
             
-            {appointmentDetailsCompleted && (
+            {calendarCompleted && (
               <div ref={insuranceRef}>
                 <InsuranceScreen 
                   onNext={() => {
                     dispatch(completeSection('insurance'));
-                    scrollToSection(ratingRef);
+                    scrollToSection(appointmentDetailsRef);
                   }} 
                   setUserInfo={setUserInfo} 
                   userInfo={userInfo} 
@@ -165,6 +163,18 @@ export const MedicalSchedulingAssistant: React.FC = () => {
             )}
             
             {insuranceCompleted && (
+              <div ref={appointmentDetailsRef}>
+                <AppointmentDetailsScreen 
+                  onNext={() => {
+                    dispatch(completeSection('appointmentDetails'));
+                    scrollToSection(ratingRef);
+                  }} 
+                  userInfo={userInfo} 
+                />
+              </div>
+            )}
+            
+            {appointmentDetailsCompleted && (
               <div ref={ratingRef}>
                 <RatingScreen userInfo={userInfo} setUserInfo={setUserInfo} />
               </div>
@@ -180,13 +190,13 @@ export const MedicalSchedulingAssistant: React.FC = () => {
                 onChange={(e) => dispatch(setInputText(e.target.value))}
                 onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                 placeholder=""
-                disabled={!isOnChatScreen}
+                disabled={!isInputEnabled}
                 className={`w-full px-5 py-4 pr-14 rounded-full border-0 focus:outline-none transition-all ${
-                  !isOnChatScreen ? 'opacity-50 cursor-not-allowed' : ''
+                  !isInputEnabled ? 'opacity-50 cursor-not-allowed' : ''
                 }`}
                 style={{
-                  backgroundColor: isOnChatScreen ? '#FFFFFF' : 'rgba(208, 212, 232, 0.3)',
-                  boxShadow: isOnChatScreen 
+                  backgroundColor: isInputEnabled ? '#FFFFFF' : 'rgba(208, 212, 232, 0.3)',
+                  boxShadow: isInputEnabled 
                     ? '0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06)' 
                     : '0 1px 3px rgba(0, 0, 0, 0.04)',
                 }}
@@ -194,9 +204,9 @@ export const MedicalSchedulingAssistant: React.FC = () => {
               <button 
                 onClick={handleSendMessage}
                 className={`absolute right-4 top-1/2 -translate-y-1/2 p-2 ${
-                  !isOnChatScreen ? 'text-gray-300 cursor-not-allowed' : 'text-blue-600 hover:text-blue-700'
+                  !isInputEnabled ? 'text-gray-300 cursor-not-allowed' : 'text-blue-600 hover:text-blue-700'
                 } transition-colors`}
-                disabled={!isOnChatScreen}
+                disabled={!isInputEnabled}
               >
                 {sendMessageIcon}
               </button>

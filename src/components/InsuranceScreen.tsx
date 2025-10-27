@@ -15,41 +15,48 @@ export const InsuranceScreen: React.FC<InsuranceScreenProps> = ({ onNext, setUse
       text: "Now I need your insurance information:\n\n1. Your insurance provider\n2. Your insurance member ID",
     },
   ]);
-  const [responded, setResponded] = useState(false);
+  const [hasInitialized, setHasInitialized] = useState(false);
 
   // Simulate user response after component mounts
   React.useEffect(() => {
-    if (!responded) {
-      setTimeout(() => {
+    if (hasInitialized) return;
+    
+    setHasInitialized(true);
+    
+    const timer1 = setTimeout(() => {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: 2,
+          type: 'user',
+          text: 'BlueCross and 8777804236',
+        },
+      ]);
+      
+      // Bot response
+      const timer2 = setTimeout(() => {
         setMessages(prev => [
           ...prev,
           {
-            id: 2,
-            type: 'user',
-            text: 'BlueCross and 8777804236',
+            id: 3,
+            type: 'bot',
+            text: 'Scanning databases...',
           },
         ]);
-        setResponded(true);
         
-        // Bot response
-        setTimeout(() => {
-          setMessages(prev => [
-            ...prev,
-            {
-              id: 3,
-              type: 'bot',
-              text: 'Scanning databases...',
-            },
-          ]);
-          
-          // Auto-advance after scanning
-          setTimeout(() => {
-            onNext();
-          }, 2000);
-        }, 1000);
+        // Auto-advance after scanning
+        const timer3 = setTimeout(() => {
+          onNext();
+        }, 2000);
+        
+        return () => clearTimeout(timer3);
       }, 1000);
-    }
-  }, [responded, onNext]);
+      
+      return () => clearTimeout(timer2);
+    }, 1000);
+    
+    return () => clearTimeout(timer1);
+  }, []);
 
   return (
     <div className="p-6 space-y-4 min-h-[600px] border-t-4 border-gray-100">
